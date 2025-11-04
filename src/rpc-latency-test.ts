@@ -68,9 +68,13 @@ async function getAmountOutWithMulticall(
     );
 
     // Get current block number for consistent multicall
+    const startGetBlock = performance.now();
     const blockNumber = await client.getBlockNumber();
+    const blockLatency = performance.now() - startGetBlock;
+    console.log(`⏱️ Block number fetch latency: ${blockLatency.toFixed(2)}ms`);
 
     // Execute multicall using viem's built-in multicall
+    const startMulticall = performance.now();
     const [amounts] = await client.multicall({
       contracts: [
         {
@@ -82,6 +86,8 @@ async function getAmountOutWithMulticall(
       ],
       blockNumber,
     });
+    const multicallLatency = performance.now() - startMulticall;
+    console.log(`⏱️ Multicall latency: ${multicallLatency.toFixed(2)}ms`);
 
     // Check if multicall succeeded
     if (amounts.status === 'failure') {
@@ -147,7 +153,10 @@ async function getMultipleAmountsOut(
     );
 
     // Get current block number
+    const startGetBlock = performance.now();
     const blockNumber = await client.getBlockNumber();
+    const blockLatency = performance.now() - startGetBlock;
+    console.log(`⏱️ Block number fetch latency: ${blockLatency.toFixed(2)}ms`);
 
     // Build array of contract calls for multicall
     const contracts = amounts.map((amount) => {
@@ -165,10 +174,13 @@ async function getMultipleAmountsOut(
     });
 
     // Execute multicall with all contracts at once
+    const startMulticall = performance.now();
     const results = await client.multicall({
       contracts,
       blockNumber,
     });
+    const multicallLatency = performance.now() - startMulticall;
+    console.log(`⏱️ Multicall latency: ${multicallLatency.toFixed(2)}ms`);
 
     console.log(`📦 Block Number: ${blockNumber}`);
 
