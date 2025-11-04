@@ -2,6 +2,10 @@ import { createPublicClient, http, parseEther, parseUnits, formatUnits } from 'v
 import type { Address } from 'viem';
 import { mainnet } from 'viem/chains';
 
+// Environment variable to control logging
+const SHOW_LOGS = process.env.SHOW_LOGS === 'true';
+const log = (...args: any[]) => SHOW_LOGS && console.log(...args);
+
 // Contract addresses on Ethereum mainnet
 const UNISWAP_V2_ROUTER = '0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D' as Address;
 const WETH_ADDRESS = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2' as Address;
@@ -62,8 +66,8 @@ async function getAmountOutWithMulticall(
       : parseUnits(amountIn, 6); // USDT has 6 decimals
 
   try {
-    console.log(`\n🔍 Querying ${direction}...`);
-    console.log(
+    log(`\n🔍 Querying ${direction}...`);
+    log(
       `Amount In: ${amountIn} ${direction === 'ETH_TO_USDT' ? 'ETH' : 'USDT'}`
     );
 
@@ -71,7 +75,7 @@ async function getAmountOutWithMulticall(
     const startGetBlock = performance.now();
     const blockNumber = await client.getBlockNumber();
     const blockLatency = performance.now() - startGetBlock;
-    console.log(`⏱️ Block number fetch latency: ${blockLatency.toFixed(2)}ms`);
+    console.log(`⏱️ [${direction}] Block number fetch latency: ${blockLatency.toFixed(2)}ms`);
 
     // Execute multicall using viem's built-in multicall
     const startMulticall = performance.now();
@@ -94,15 +98,15 @@ async function getAmountOutWithMulticall(
       throw new Error(`Multicall failed: ${amounts.error}`);
     }
 
-    console.log(`📦 Block Number: ${blockNumber}`);
+    log(`📦 Block Number: ${blockNumber}`);
 
     // amounts.result[0] is amountIn, amounts.result[1] is amountOut
-  const amountOut = amounts.result[1] as bigint | undefined;
+    const amountOut = amounts.result[1] as bigint | undefined;
 
     if (direction === 'ETH_TO_USDT') {
       // USDT has 6 decimals
-  const amountOutFormatted = formatUnits(amountOut!, 6);
-      console.log(`💰 Amount Out: ${amountOutFormatted} USDT`);
+      const amountOutFormatted = formatUnits(amountOut!, 6);
+      log(`💰 Amount Out: ${amountOutFormatted} USDT`);
       return {
         amountIn: amountIn,
         amountOut: amountOutFormatted,
@@ -148,7 +152,7 @@ async function getMultipleAmountsOut(
       : [USDT_ADDRESS, WETH_ADDRESS];
 
   try {
-    console.log(
+    log(
       `\n🔍 Querying ${amounts.length} amounts for ${direction}...`
     );
 
@@ -156,7 +160,7 @@ async function getMultipleAmountsOut(
     const startGetBlock = performance.now();
     const blockNumber = await client.getBlockNumber();
     const blockLatency = performance.now() - startGetBlock;
-    console.log(`⏱️ Block number fetch latency: ${blockLatency.toFixed(2)}ms`);
+    console.log(`⏱️ [${direction}] Block number fetch latency: ${blockLatency.toFixed(2)}ms`);
 
     // Build array of contract calls for multicall
     const contracts = amounts.map((amount) => {
@@ -182,7 +186,7 @@ async function getMultipleAmountsOut(
     const multicallLatency = performance.now() - startMulticall;
     console.log(`⏱️ Multicall latency: ${multicallLatency.toFixed(2)}ms`);
 
-    console.log(`📦 Block Number: ${blockNumber}`);
+    log(`📦 Block Number: ${blockNumber}`);
 
     // Process and format all results
     const formattedResults = results.map((result, index) => {
@@ -191,7 +195,7 @@ async function getMultipleAmountsOut(
       }
 
       const amountsOut = result.result;
-  const amountOut = amountsOut[1] as bigint | undefined; // Second element is the output amount
+      const amountOut = amountsOut[1] as bigint | undefined; // Second element is the output amount
 
       // Format based on output token decimals
       const amountOutFormatted =
@@ -199,7 +203,7 @@ async function getMultipleAmountsOut(
           ? formatUnits(amountOut!, 6)  // USDT
           : formatUnits(amountOut!, 18); // ETH
 
-      console.log(
+      log(
         `💰 ${amounts[index]} ${direction === 'ETH_TO_USDT' ? 'ETH' : 'USDT'} → ${amountOutFormatted} ${direction === 'ETH_TO_USDT' ? 'USDT' : 'ETH'}`
       );
 
@@ -233,8 +237,9 @@ async function main() {
     chain: mainnet,
     transport: http(RPC_URL),
   });
-
-  console.log('🚀 Connecting to Ethereum mainnet...');
+  
+  log(`using ${RPC_URL}`);
+  log('🚀 Connecting to Ethereum mainnet...');
 
   // Test 1: Query single amount ETH -> USDT
   await getAmountOutWithMulticall(client, '1', 'ETH_TO_USDT');
@@ -243,14 +248,14 @@ async function main() {
   await getAmountOutWithMulticall(client, '1000', 'USDT_TO_ETH');
 
   // Test 3: Query multiple amounts at once (batch processing)
-  console.log('\n' + '='.repeat(50));
+  log('\n' + '='.repeat(50));
   await getMultipleAmountsOut(
     client,
     ['0.1', '1', '10', '100'],
     'ETH_TO_USDT'
   );
 
-  console.log('\n✅ Done!');
+  log('\n✅ Done!');
 }
 
 // Run the script
